@@ -41,7 +41,7 @@ int main() {
     // copy to GPU
     thrust::device_vector<int> inputs_gpu(inputs.begin(), inputs.end());
     thrust::host_vector<int> display = inputs_gpu;
-    print2d(cuda::std::mdspan(display.data(), width, height));
+    // print2d(cuda::std::mdspan(display.data(), width, height));
     // 2d size view / no memory copy
     cuda::std::mdspan forest(thrust::raw_pointer_cast(inputs_gpu.data()), height, width);
 
@@ -50,46 +50,83 @@ int main() {
         int max_square_width = forest.extent(1) - column;
         int max_square_height = forest.extent(0) - row;
         int w = 1;
-        int h = 1; 
+        int h = 1;
         int total = 0;
         while (w != max_square_width && h != max_square_height) {
-            if (i == 5) {
-                printf("(%d, %d)", row, column);
-                printf("(%d, %d) \n", row, column + w);
-                printf("(%d, %d)", row + h, column);
-                printf("(%d, %d) \n", row + h, column + w);
-            }
-            if (forest(row, column) == 1 && forest(row + h, column + w) == 1 &&
-                forest(row + h, column) == 1 && forest(row, column + w) == 1) {
+            int square_size = min(w, h);
+            // if (i == 5) {
+            //     printf("(%d, %d)", row, column);
+            //     printf("(%d, %d) \n", row, column + w);
+            //     printf("(%d, %d)", row + h, column);
+            //     printf("(%d, %d) \n", row + h, column + w);
+            // }
+            // part 1 solution
+            if (forest(row, column) == 1 && forest(row + square_size, column + square_size) == 1 &&
+                forest(row + square_size, column) == 1 && forest(row, column + square_size) == 1) {
                 total++;
-            } 
+            }
 
-            // int rotate = 1;
-            // while (rotate != max_square_width && currentH + rotate < max_square_height &&
-            //        currentW + rotate < max_square_height && currentH + h - rotate >= 0 &&
-            //        currentW + w - rotate >= 0 && w > 0) {
-            //     if (i == 2) {
-            //         printf("(%d, %d)", currentW, currentH + rotate);
-            //         printf("(%d, %d) \n", currentW + rotate, currentH + h);
-            //         printf("(%d, %d)", currentW + w, currentH + h - rotate);
-            //         printf("(%d, %d) \n", currentW + w - rotate, currentH);
-            //         printf("\n");
-            //     }
+            auto possibleSquareTopleft = cuda::std::make_pair(row, column);
+            auto possibleSquareTopRight = cuda::std::make_pair(row, column + square_size);
+            auto possibleSquareBottomLeft = cuda::std::make_pair(row + square_size, column);
+            auto possibleSquareBottomRight = cuda::std::make_pair(row + square_size, column + square_size);
 
-            //     if (forest(currentW, currentH + rotate) == 1 &&
-            //         forest(currentW + rotate, currentH + h) == 1 &&
-            //         forest(currentW + w, currentH + h - rotate) == 1 &&
-            //         forest(currentW + w - rotate, currentH) == 1) {
-            //             printf("(checking %d, %d)", currentW, currentH);
-            //         printf("start\n");
-            //         printf("(%d, %d)", currentW, currentH + rotate);
-            //         printf("(%d, %d) \n", currentW + rotate, currentH + h);
-            //         printf("(%d, %d)", currentW + w, currentH + h - rotate);
-            //         printf("(%d, %d) \n", currentW + w - rotate, currentH);
-            //         printf("\n");
-            //         printf("end\n");
-            //         if(currentW + w != currentW && currentH + h - rotate != currentH)
-            //         total++;
+            // part 2 solution
+            int rotate_times = square_size - 1;
+            while (rotate_times > 0) {
+                    possibleSquareTopleft.second += 1;
+                    possibleSquareTopRight.first += 1;
+                    possibleSquareBottomLeft.first -= 1;
+                    possibleSquareBottomRight.second -= 1;
+                    if (forest(possibleSquareTopleft.first, possibleSquareTopleft.second) == 1 &&
+                        forest(possibleSquareTopRight.first, possibleSquareTopRight.second) == 1 &&
+                        forest(possibleSquareBottomRight.first, possibleSquareBottomRight.second) == 1 &&
+                        forest(possibleSquareBottomLeft.first, possibleSquareBottomLeft.second) == 1) {
+                        total++;
+                    }
+                    rotate_times--;
+            }
+
+            // RABIT HOLE I FALL INTO.................................................................
+            // start rotate if current index is center of possible square from size 1, 2, 3 ,4 ,5 to
+            // max square size
+            // if (i == 24) {
+            //     printf("possibleSquareTopLeft original (%d, %d)", row - h, column - w);
+            //     printf("possibleSquareTopRight original (%d, %d)\n", row - h, column + w);
+            //     printf("possibleSquareBottomleft original (%d, %d)", row + h, column - w);
+            //     printf("possibleSquareBottomRight original (%d, %d)\n", row + h, column + w);
+            // }
+            // auto possibleSquareTopleft = cuda::std::make_pair(row - h, column - w);
+            // auto possibleSquareTopRight = cuda::std::make_pair(row - h, column + w);
+            // auto possibleSquareBottomLeft = cuda::std::make_pair(row + h, column - w);
+            // auto possibleSquareBottomRight = cuda::std::make_pair(row + h, column + w);
+            // int rotate_times = w + h;
+            // int rotate = 0;
+            // while (rotate < rotate_times && i == 24) {
+            //     possibleSquareTopleft.second += 1;
+            //     possibleSquareTopRight.first += 1;
+            //     possibleSquareBottomRight.second -= 1;
+            //     possibleSquareBottomLeft.first -= 1;
+            //     printf("possibleSquareTopLeft (%d, %d)", possibleSquareTopleft.first,
+            //     possibleSquareTopleft.second); printf("possibleSquareTopRight (%d, %d)\n",
+            //     possibleSquareTopRight.first, possibleSquareTopRight.second);
+            //     printf("possibleSquareBottomleft (%d, %d)", possibleSquareBottomLeft.first,
+            //     possibleSquareBottomLeft.second); printf("possibleSquareBottomRight (%d, %d)\n",
+            //     possibleSquareBottomRight.first, possibleSquareBottomRight.second);
+            // possibleSquareTopleft = cuda::std::make_pair(row, column + rotate_step);
+            // possibleSquareTopRight = cuda::std::make_pair(row + rotate_step, column);
+            // possibleSquareBottomRight = cuda::std::make_pair(row, column - rotate_step);
+            // possibleSquareBottomLeft = cuda::std::make_pair(row - rotate_step, column);
+            // int possibleSquareTop = forest(row - h, column);
+            // int possibleSquareRight = forest(row, column + w);
+            // int possibleSquareBottom = forest(row - h, column);
+            // int possibleSquareleft = forest(row, column - w);
+            //     if (forest(possibleSquareTopleft.first, possibleSquareTopleft.second) == 1 &&
+            //         forest(possibleSquareTopRight.first, possibleSquareTopRight.second) == 1 &&
+            //         forest(possibleSquareBottomRight.first, possibleSquareBottomRight.second) ==
+            //         1 && forest(possibleSquareBottomLeft.first, possibleSquareBottomLeft.second)
+            //         == 1) { total++;
+
             //     }
             //     rotate++;
             // }
