@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-enum class Operation { Divide, Multiply, Append, ReplaceAll, removeRightMost, Octal};
+enum class Operation { Divide, Multiply, Append, ReplaceAll, removeRightMost, Octal };
 
 Operation parseOperation(std::string& command) {
     // regex constant
@@ -74,7 +74,7 @@ struct fancy_microwave_core {
     }
 
     __host__ __device__ int Octal(int input) const {
-        //convert the number into binary first
+        // convert the number into binary first
         int number = input;
         int result = 0;
         // convert to binary number
@@ -110,7 +110,7 @@ struct fancy_microwave_core {
         case Operation::removeRightMost:
             return removeRightMost(input);
         case Operation::Octal:
-            return octal(input);
+            return Octal(input);
         }
 
         return 0;
