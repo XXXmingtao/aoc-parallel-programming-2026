@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <regex>
@@ -6,31 +7,6 @@
 #include <vector>
 
 enum class Operation { Divide, Multiply, Append, ReplaceAll, removeRightMost, Octal };
-
-Operation parseOperation(std::string& command) {
-    // regex constant
-    std::regex alpha_regex{R"(^[a-zA-Z]+$)"};
-    std::regex number_regex{R"(^\d+$)"};
-    std::regex operation_regex{R"(\*|/|->)"};
-    std::smatch match;
-
-    if (std::regex_search(command, operation_regex)) {
-
-        if (command[1] == '*') {
-            return Operation::Multiply;
-        } else if (command[1] == '/') {
-            return Operation::Divide;
-        } else {
-            return Operation::ReplaceAll;
-        }
-    }
-
-    if (std::regex_search(command, match, number_regex)) {
-        return Operation::Append;
-    }
-
-    throw std::invalid_argument("operation not added: " + command);
-}
 
 struct fancy_microwave_core {
     Operation operation;
@@ -43,7 +19,7 @@ struct fancy_microwave_core {
     __host__ __device__ int operator*(int input) const { return input * factor; }
 
     // override all relative operators and assign it GPU method
-    __host__ __device__ int operator+(int input) const {
+    __host__ __device__ int append(int input) const {
         if (input == 0) {
             return factor;
         } else {
@@ -70,23 +46,22 @@ struct fancy_microwave_core {
             }
             return result;
         }
-        return 0;
     }
 
     __host__ __device__ int Octal(int input) const {
-        // convert the number into binary first
         int number = input;
-        int result = 0;
-        // convert to binary number
+        int octal = 0;
+        int place = 1;
         while (number > 0) {
-            int n = number / 2;
-            int reminder = number % n;
-            result = (result << 1) | reminder;
-            number = n;
+            int reminder = number % 8;
+
+            octal += reminder * place;
+            place *= 10;
+
+            number /= 8;
         }
 
-        // do Octal step
-        return 0;
+        return octal;
     }
 
     __host__ __device__ int removeRightMost(int input) const {
@@ -104,7 +79,7 @@ struct fancy_microwave_core {
         case Operation::Divide:
             return input / factor;
         case Operation::Append:
-            return input + factor;
+            return append(input);
         case Operation::ReplaceAll:
             return replaceAll(input);
         case Operation::removeRightMost:
@@ -117,6 +92,56 @@ struct fancy_microwave_core {
     }
 };
 
+fancy_microwave_core parseOperation(std::string& command) {
+    // regex constant
+    std::regex alpha_regex{R"(^\[([a-zA-Z]+)\]$)"};
+    std::regex number_regex{R"(^\[\d+\]$)"};
+    std::regex operation_regex{R"(\*|/|->)"};
+    std::smatch matches;
+
+    if (std::regex_search(command, operation_regex)) {
+
+        if (command[1] == '*') {
+            return fancy_microwave_core(Operation::Multiply, 0, command[2] - '0');
+        } else if (command[1] == '/') {
+            return fancy_microwave_core(Operation::Divide, 0, command[2] - '0');
+        } else {
+            return fancy_microwave_core(Operation::ReplaceAll, command[1] - '0', command[4] - '0');
+        }
+    }
+
+    if (std::regex_match(command, matches, number_regex)) {
+        // std::cout << command[1] << '\n';
+        return fancy_microwave_core(Operation::Append, 0, command[1] - '0');
+    }
+
+    if (std::regex_match(command, matches, alpha_regex)) {
+        if (matches[1] == "oct") {
+            return fancy_microwave_core(Operation::Octal, 0, 0);
+        } else {
+            return fancy_microwave_core(Operation::removeRightMost, 0, 0);
+        }
+    }
+
+    throw std::invalid_argument("operation not added: " + command);
+}
+
+void find3combination(std::vector<std::vector<std::string>>& listToAdd,
+                      std::vector<std::string> buttons, std::vector<std::string> currentCombo,
+                      unsigned int max_length) {
+    if (currentCombo.size() == max_length) {
+        listToAdd.push_back(currentCombo);
+        return;
+    } // end case
+
+    for (unsigned int i = 0; i < buttons.size(); i++) {
+        currentCombo.push_back(buttons[i]);
+        find3combination(listToAdd, buttons, currentCombo, max_length);
+        // backtrack
+        currentCombo.pop_back();
+    }
+}
+
 int main() {
     std::ifstream file("day05/input.txt");
     std::string line;
@@ -125,15 +150,36 @@ int main() {
         buttons.push_back(line);
     }
 
-    // for (auto& button : buttons) {
-    //     if(parseOperation(button) == Operation::Multiply){
+    std::vector<std::string> combo;
+    std::vector<std::vector<std::string>> combinations{};
+    std::vector<std::vector<std::string>>* combinations_ptr = &combinations;
 
-    //     }
+    // for (unsigned int i = 1; i <= buttons.size(); i++) {
+    //     find3combination(*combinations_ptr, buttons, combo, i);
     // }
 
-    auto op = parseOperation(buttons[0]);
-    int number = 12;
-    fancy_microwave_core actOp(op, 1, 9);
+    std::vector<int> numberHaveSeen;
+    int totalResult = 0;
+    for (auto it = combinations_ptr->begin(); it < combinations_ptr->end(); it++) {
+        int number = 0;
+        for (unsigned int i = 0; i < it->size(); i++) {
+            // std::cout << it->at(i) << ' ';
+            auto op = parseOperation(it->at(i));
+            // int last_step = number;
+            if (std::abs(op(number)) / 10000 == 0) {
+                number = op(number);
+            }
+        }
+        if (std::find(numberHaveSeen.begin(), numberHaveSeen.end(), number) ==
+            numberHaveSeen.end()) {
+            totalResult += number;
+            numberHaveSeen.push_back(number);
+        }
+        // std::cout << number;
+        // std::cout << '\n';
+    }
 
-    std::cout << "results: " << actOp(number) << '\n';
+    // int number = 101;
+    // auto op = parseOperation(buttons[8]);
+    std::cout << "results: " << totalResult << '\n';
 }
