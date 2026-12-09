@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <fstream>
 #include <iostream>
+#include <numeric>
 #include <regex>
 #include <stdexcept>
 #include <string>
@@ -142,12 +143,53 @@ void find3combination(std::vector<std::vector<std::string>>& listToAdd,
     }
 }
 
+void findSumOfEveryNumberReachable(std::vector<int>& uniqueNumbers, std::vector<bool>& visited,
+                                   std::vector<std::string> buttons, int result) {
+    // push to uniqueNumber vector if not seen
+    // if (std::find(uniqueNumbers.begin(), uniqueNumbers.end(), result) == uniqueNumbers.end()) {
+    //     uniqueNumbers.push_back(result);
+    //     return;
+    // }
+
+    if (result == 0) {
+        return; // 0 doesn't need
+    }
+    if (visited[result]) {
+        return;
+    }
+
+    if (result / 10000 > 0) {
+        // if (std::find(uniqueNumbers.begin(), uniqueNumbers.end(), original) ==
+        //     uniqueNumbers.end()) {
+        //     uniqueNumbers.push_back(original);
+        // }
+        return;
+    }
+
+    visited[result] = true;
+    uniqueNumbers.push_back(result);
+
+    for (unsigned int i = 0; i < buttons.size(); i++) {
+        auto op = parseOperation(buttons[i]);
+        findSumOfEveryNumberReachable(uniqueNumbers, visited, buttons, op(result));
+    }
+}
+
 int main() {
     std::ifstream file("day05/input.txt");
     std::string line;
     std::vector<std::string> buttons;
+    std::vector<std::string> incrementNumberButtons;
+    std::vector<std::string> decrementNumberButtons;
     while (std::getline(file, line, ' ')) {
         buttons.push_back(line);
+        fancy_microwave_core singleButton = parseOperation(line);
+        if (singleButton.operation == Operation::removeRightMost ||
+            singleButton.operation == Operation::Divide) {
+            decrementNumberButtons.push_back(line);
+        } else {
+            incrementNumberButtons.push_back(line);
+        }
     }
 
     std::vector<std::string> combo;
@@ -159,6 +201,7 @@ int main() {
     // }
 
     std::vector<int> numberHaveSeen;
+    std::vector<int>* uniqueNumber_ptr = &numberHaveSeen;
     int totalResult = 0;
     for (auto it = combinations_ptr->begin(); it < combinations_ptr->end(); it++) {
         int number = 0;
@@ -179,7 +222,16 @@ int main() {
         // std::cout << '\n';
     }
 
+    // for(int i = 0; i < 10000; i++){
+    //     std::cout << "processing: " << i << '\n';
+    std::vector<bool> visited(10000, false);
+    findSumOfEveryNumberReachable(*uniqueNumber_ptr, visited, buttons, 0);
+    // }
+
     // int number = 101;
     // auto op = parseOperation(buttons[8]);
-    std::cout << "results: " << totalResult << '\n';
+    int result = std::reduce(numberHaveSeen.begin(), numberHaveSeen.end(), 0);
+    std::cout << "unique number size: " << numberHaveSeen.size();
+    // std::cout << "butto size: " << decrementNumberButtons.size();
+    std::cout << "results: " << result << '\n';
 }
