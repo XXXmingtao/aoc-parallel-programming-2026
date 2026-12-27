@@ -26,6 +26,12 @@ class trace {
     std::vector<trace*> neighbours;
     void findNeighbours(const board& board);
     bool isOutOfBound(const board& b) const;
+    bool connect(trace& other);
+    void disconnect(trace& other);
+    bool isConnectedTo(const trace* other) const;
+    bool addConnections(trace* trace);
+    std::vector<trace*> findConnectableNeighbours() const;
+    int connectionCount() const;
 };
 
 class board {
@@ -33,6 +39,8 @@ class board {
     int rows;
     int cols;
     std::vector<trace> traces;
+    std::vector<std::pair<trace*, trace*>> history;
+    size_t totalPipes = 0;
     cuda::std::mdspan<trace, cuda::std::dextents<int, 2>> boardView;
     // const std::vector<std::string> tiles{"|", "-", "F", "7", "L", "J"};
     board(int rows, int cols, std::vector<trace> input)
@@ -42,9 +50,18 @@ class board {
         }
     }
 
-    void setTraceTile(trace& trace, char tile);
     trace* neighbor(const trace& t, int dx, int dy);
     void solve(trace& trace);
+    bool dfs(trace& trace);
+    bool link(trace& a, trace& b);
+    void undoTill(size_t size);
+    bool contradiction() const;
+    void propogate();
+    bool search();
+    bool isSingleLoop();
+    bool closesSmallLoop(const trace& a, const trace& b) const;
+    std::vector<trace*> openNeighbours(const trace& t) const;
+    void travel(trace& t, std::vector<trace*>& visited);
 };
 
 } // namespace mainboard
